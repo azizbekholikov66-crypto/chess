@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="tg">
+<head>
+    <meta charset="UTF-8">
+    <title>Platinum Grandmaster Chess - Ultimate Edition</title>
+    <script src="https://cdnjs.cloudflare.com"></script>
+    <style>
+        :root { --gold: #d4af37; --brown: #163d19; --sq-light: #d1b464; --sq-dark: #5d4037; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; display: flex; background: #0a0a0a; height: 100vh; overflow: hidden; color: white; }
+        
+        /* Sidebar */
+        .sidebar { width: 350px; background: #1a1a1a; padding: 15px; display: flex; flex-direction: column; border-right: 2px solid var(--gold); overflow-y: auto; }
+        .info-card { background: #222; padding: 10px; border-radius: 5px; margin-bottom: 8px; border: 1px solid #444; font-size: 13px; }
+        .info-card b { color: var(--gold); display: block; margin-bottom: 5px; }
+        
+        .eval-bar-container { height: 12px; background: #444; border-radius: 6px; overflow: hidden; margin: 5px 0; border: 1px solid var(--gold); }
+        #evalBar { height: 100%; width: 50%; background: linear-gradient(90deg, #fff 50%, #000 50%); transition: width 0.5s; }
+        
+        .log-box { height: 80px; overflow-y: auto; background: #000; font-family: monospace; font-size: 11px; padding: 5px; color: #2ecc71; border: 1px solid #333; }
+        .graveyard { display: flex; flex-wrap: wrap; gap: 3px; min-height: 25px; font-size: 22px; }
+
+        /* Board & Coords */
+        .game-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle, #1c2833, #000); }
+        .board-outer { position: relative; padding: 35px; background: #2c3e50; border-radius: 10px; border: 4px solid var(--gold); }
+        .board { display: grid; grid-template-columns: repeat(8, 60px); grid-template-rows: repeat(8, 60px); border: 2px solid white; position: relative; }
+        .cell { width: 60px; height: 60px; display: flex; justify-content: center; align-items: center; font-size: 40px; cursor: pointer; transition: 0.2s; z-index: 5; }
+        
+        /* Coordinates 4 sides */
+        .coord { position: absolute; font-weight: bold; color: var(--gold); font-size: 12px; display: flex; justify-content: space-around; align-items: center; }
+        .coord.top { width: 480px; height: 25px; left: 35px; top: 5px; }
+        .coord.bottom { width: 480px; height: 25px; left: 35px; bottom: 5px; }
+        .coord.left { width: 25px; height: 480px; flex-direction: column; left: 5px; top: 35px; }
+        .coord.right { width: 25px; height: 480px; flex-direction: column; right: 5px; top: 35px; }
+
+        .light-sq { background: var(--sq-light); } .dark-sq { background: var(--sq-dark); }
+        .selected { background: #f1c40f !important; }
+        .hint-dot { width: 15px; height: 15px; background: rgba(0,0,0,0.2); border-radius: 50%; pointer-events: none; }
+        .check { background: #e74c3c !important; animation: shake 0.4s infinite; }
+        @keyframes shake { 50% { transform: scale(0.9); } }
+
+        /* Overlays */
+        #overlay, #certOverlay, #promoModal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.98); display: flex; align-items: center; justify-content: center; z-index: 5000; }
+        .modal { background: white; padding: 25px; border-radius: 10px; text-align: center; color: #333; border: 5px double var(--gold); width: 480px; max-height: 95vh; overflow-y: auto; }
+        .lang-btn { padding: 8px; margin: 3px; cursor: pointer; border: 1px solid #ddd; border-radius: 5px; font-weight: bold; font-size: 12px; display: inline-block; }
+        .active-opt { background: var(--gold) !important; color: white !important; border-color: var(--gold) !important; }
+
+        /* Certificate */
+        .cert-box { background: white; padding: 40px; border: 20px double var(--gold); width: 700px; text-align: center; color: #1a1a1a; position: relative; }
+        .cert-header { font-family: 'Times New Roman', serif; font-size: 55px; color: var(--brown); margin: 0; border-bottom: 4px solid var(--gold); }
+        .cert-name { font-size: 45px; color: #c0392b; margin: 20px 0; font-weight: bold; text-decoration: underline; font-style: italic; }
+
+        /* Piece Moves Guide Table */
+        .guide-table { font-size: 11px; text-align: left; width: 100%; border-collapse: collapse; margin-top: 5px; }
+        .guide-table td { border-bottom: 1px solid #444; padding: 4px 0; }
+
+        .controls { margin-top: 15px; display: flex; gap: 10px; }
+        button { padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; background: var(--gold); transition: 0.2s; color: black; }
+        .firework { position: absolute; width: 6px; height: 6px; border-radius: 50%; pointer-events: none; z-index: 9999; }
+    </style>
+</head>
+<body>
+    
+
+<!-- Login & Language Screen -->
+<div id="overlay">
+    <div class="modal">
+        <h2 style="color:var(--brown)" id="t_welcome">GRANDMASTER CHESS</h2>
+        <div id="langStep">
+            <div class="lang-btn" onclick="setLang('tg')">🇹🇯 Тоҷикӣ</div>
+            <div class="lang-btn" onclick="setLang('ru')">🇷🇺 Русский</div>
+            <div class="lang-btn" onclick="setLang('en')">🇺🇸 English</div>
+            <div class="lang-btn" onclick="setLang('uz')">🇺🇿 O'zbek</div>
+            <div class="lang-btn" onclick="setLang('zh')">🇨🇳 中文</div>
+            <div class="lang-btn" onclick="setLang('ko')">🇰🇷 한국어</div>
+        </div>
+        <hr style="margin:15px 0;">
+        <input type="text" id="userName" style="width:90%; padding:10px; margin-bottom:15px;" placeholder="Name / Ном...">
+        
+        <div style="margin-bottom:15px;">
+            <b id="t_age">AGE / СИННУ СОЛ:</b><br>
+            <button onclick="setAge(1)" id="a1" class="lang-btn active-opt">1-14 (20m)</button>
+            <button onclick="setAge(2)" id="a2" class="lang-btn">15-45 (10m)</button>
+            <button onclick="setAge(3)" id="a3" class="lang-btn">45+ (15m)</button>
+        </div>
+
+        <div style="margin-bottom:15px;">
+            <button id="mAI" onclick="setMode('AI')" class="lang-btn active-opt">🤖 VS COMPUTER</button>
+            <button id="mPvP" onclick="setMode('PvP')" class="lang-btn">👥 VS FRIEND</button>
+        </div>
+
+        <div id="aiDiffBox" style="margin-bottom:15px;">
+            <b id="t_diff">LEVEL:</b><br>
+            <button onclick="setDiff(1)" id="d1" class="lang-btn">Easy</button>
+            <button onclick="setDiff(2)" id="d2" class="lang-btn active-opt">Middle</button>
+            <button onclick="setDiff(3)" id="d3" class="lang-btn">Hard</button>
+        </div>
+
+        <button onclick="startGame()" style="width:100%; padding:15px; background:var(--brown); color:white; font-size:18px;">START GAME</button>
+    </div>
+</div>
+
+<!-- Pawn Promotion -->
+<div id="promoModal" style="display:none">
+    <div class="modal" style="width:auto;"><h3 id="t_promo">PROMOTION</h3><div id="promoOptions" style="display:flex; gap:15px;"></div></div>
+</div>
+
+<!-- Win Certificate -->
+<div id="certOverlay" style="display:none">
+    <div style="display:flex; flex-direction:column; align-items:center;">
+        <div id="certArea" class="cert-box">
+            <div class="cert-header">CERTIFICATE</div>
+            <p id="t_cert1" style="font-size:22px; margin-top:30px;">This certificate confirms that:</p>
+            <div class="cert-name" id="winnerName">PLAYER</div>
+            <p id="t_cert2" style="font-size:20px; line-height:1.5;">Has won the grand match and is officially awarded the title of Chess Grandmaster!</p>
+            <div style="margin-top:40px; border-top:2px solid #333; display:inline-block; padding:10px 60px;"><b>TajikChess International</b></div>
+        </div>
+        <div class="controls">
+            <button onclick="downloadCert()">📥 SAVE PNG</button>
+            <button onclick="location.reload()">🔄 REPLAY</button>
+        </div>
+    </div>
+</div>
+
+<!-- Main UI -->
+<div class="sidebar">
+    <div class="info-card"><b id="t_timer">TIME:</b> <span id="timerDisp" style="font-size:24px; color:var(--gold)">10:00</span></div>
+    <div class="info-card"><b id="t_eval">ADVANTAGE:</b> 
+        <div class="eval-container"><div id="evalBar"></div></div>
+        <div id="scoreTxt" style="text-align:center; font-weight:bold; color:var(--gold);">+0</div>
+    </div>
+    
+    <!-- Move Guide (Visible only in AI mode) -->
+    <div id="aiGuideCard" class="info-card" style="display:none; border-color:#2ecc71;">
+        <b id="t_guideTitle" style="color:#2ecc71;">📖 PIECE GUIDE:</b>
+        <table class="guide-table" id="guideTable"></table>
+    </div>
+
+    <div class="info-card"><b id="t_turn">TURN:</b> <span id="turnDisp" style="color:var(--gold)">...</span></div>
+    <div class="info-card"><b id="t_grave">CAPTURED:</b> 
+        <div id="graveW" class="graveyard"></div>
+        <div id="graveB" class="graveyard" style="border-top:1px solid #444; margin-top:5px; padding-top:5px;"></div>
+    </div>
+    <div class="info-card"><b id="t_history">HISTORY:</b> <div id="moveLog" class="log-box"></div></div>
+    
+    <button onclick="toggleTheme()" style="font-size:11px; margin-top:10px;">🎨 change theme </button>
+</div>
+
+<div class="game-main">
+    <div class="board-outer">
+        <div class="coord top"><div>A</div><div>B</div><div>C</div><div>D</div><div>E</div><div>F</div><div>G</div><div>H</div></div>
+        <div class="coord bottom"><div>A</div><div>B</div><div>C</div><div>D</div><div>E</div><div>F</div><div>J</div><div>H</div></div>
+        <div class="coord left"><div>8</div><div>7</div><div>6</div><div>5</div><div>4</div><div>3</div><div>2</div><div>1</div></div>
+        <div class="coord right"><div>8</div><div>7</div><div>6</div><div>5</div><div>4</div><div>3</div><div>2</div><div>1</div></div>
+        <div id="board" class="board"></div>
+    </div>
+    <div class="controls">
+        <button id="t_undo" onclick="undo()">↩ UNDO</button>
+        <button id="t_restart" onclick="location.reload()" style="background:#c0392b; color:white;">🔄 RESTART</button>
+    </div>
+</div>
+<div class="sidebar">
+    <h2 style="color:var(--gold); text-align:center; font-size:18px;">ҲАРАКАТҲО</h2>
+    <div class="info-card"><b>♔ Шоҳ:</b> 1 катак ба ҳар тараф.</div>
+    <div class="info-card"><b>♕ Фарзин:</b> Рост ва каҷ (бемаҳдуд).</div>
+    <div class="info-card"><b>♖ Рӯх:</b> Танҳо рост ва уфуқӣ.</div>
+    <div class="info-card"><b>♗ Фил:</b> Танҳо каҷ (диагонал).</div>
+    <div class="info-card"><b>♘ Асп:</b> Шакли "Г" (мепарад).</div>
+    <div class="info-card"><b>♙ Пиёда:</b> Пеш 1, мехӯрад каҷ.</div>
+    <hr style="border:1px solid #444; width:100%;">
+    <div id="status" style="text-align:center; color:var(--gold); font-weight:bold; margin:10px 0;">...</div>
+    <div class="timer-box">
+         </div>
+</div>
+
+<script>
+const icons = {'r':'♜','n':'♞','b':'♝','q':'♛','k':'♚','p':'♟','R':'♖','N':'♘','B':'♗','Q':'♕','K':'♔','P':'♙'};
+const vals = {'p':1, 'n':3, 'b':3, 'r':5, 'q':9, 'k':0};
+const texts = {
+    tg: {welcome: "ХУШ ОМАДЕД", turn: "НАВБАТ", white: "Сафед", black: "Сиёҳ", grave: "МАҒЛУБҲО", hist: "ТАЪРИХ", promo: "ТАБДИЛИ ПИЁДА", cert1: "Ин сертификат тасдиқ мекунад:", cert2: "Дар бозии бузург ғолиб омад ва ба унвони Гроссмейстер сазовор шуд!", undo: "АҚИБ", restart: "АЗ НАВ", time: "ВАҚТ", eval: "БАРТАРӢ", age: "СИННУ СОЛ:", diff: "САТҲ:", g_p:"Пиёда: 1 катак пеш", g_n:"Асп: шакли Г", g_b:"Фил: диагонал", g_r:"Рӯх: рост", g_q:"Фарзин: ҳама тараф", g_k:"Шоҳ: 1 катак", turn_w: "Навбати Сафед", turn_b: "Навбати Сиёҳ"},
+    en: {welcome: "WELCOME", turn: "TURN", white: "White", black: "Black", grave: "CAPTURED", hist: "HISTORY", promo: "PROMOTION", cert1: "This certificate confirms:", cert2: "Has won the grand match and earned the Grandmaster title!", undo: "UNDO", restart: "RESTART", time: "TIME", eval: "ADVANTAGE", age: "AGE:", diff: "LEVEL:", g_p:"Pawn: 1 forward", g_n:"Knight: L-shape", g_b:"Bishop: Diagonal", g_r:"Rook: Straight", g_q:"Queen: Any way", g_k:"King: 1 square", turn_w: "White turn", turn_b: "Black turn"},
+    ru: {welcome: "ДОБРО ПОЖАЛОВАТЬ", turn: "ХОД", white: "Белые", black: "Черные", grave: "СЪЕДЕННЫЕ", hist: "ИСТОРИЯ", promo: "ПРЕВРАЩЕНИЕ", cert1: "Сертификат подтверждает:", cert2: "Победил в великой игре и удостоен звания Гроссмейстера!", undo: "НАЗАД", restart: "ЗАНОВО", time: "ВРЕМЯ", eval: "ПРЕИМУЩЕСТВО", age: "ВОЗРАСТ:", diff: "УРОВЕНЬ:", g_p:"Пешка: 1 вперед", g_n:"Конь: буквой Г", g_b:"Слон: диагональ", g_r:"Ладья: прямо", g_q:"Ферзь: везде", g_k:"Король: 1 клетка", turn_w: "Ход белых", turn_b: "Ход черных"},
+    uz: {welcome: "XUSH KELIBSIZ", turn: "NAVBAT", white: "Oqlar", black: "Qoralar", grave: "YUTUQ", hist: "TARIX", promo: "YANGILASH", cert1: "Sertifikat tasdiqlaydi:", cert2: "G'olib bo'ldi va Grossmeyster unvonini oldi!", undo: "ORQAGA", restart: "QAYTA", time: "VAQT", eval: "USTUNLIK", age: "YOSH:", diff: "DARAJA:", g_p:"Piyoda: 1 katak oldinga", g_n:"Ot: G shakli", g_b:"Fil: diagonal", g_r:"To'ra: to'g'ri", g_q:"Farzin: hamma tomonga", g_k:"Shoh: 1 katak", turn_w: "Oqlar navbati", turn_b: "Qoralar navbati"},
+    zh: {welcome: "欢迎", turn: "回合", white: "白方", black: "黑方", grave: "被捕获", hist: "历史", promo: "升变", cert1: "此证书证明:", cert2: "赢得比赛并获得特级大师称号！", undo: "撤销", restart: "重新开始", time: "时间", eval: "优势", age: "年龄:", diff: "难度:", g_p:"兵：向前1格", g_n:"马：L型跳跃", g_b:"象：斜向", g_r:"车：直线", g_q:"后：任意方向", g_k:"王：1格", turn_w: "白方回合", turn_b: "黑方回合"},
+    ko: {welcome: "환영합니다", turn: "차례", white: "백", black: "흑", grave: "잡힌 기물", hist: "기록", promo: "프로모션", cert1: "이 인증서는 다음을 확인합니다:", cert2: "경기에서 승리하여 그랜드마스터 타이틀을 획득했습니다!", undo: "무르기", restart: "다시 시작", time: "시간", eval: "우세", age: "연령:", diff: "난이도:", g_p:"폰: 앞으로 1칸", g_n:"나이트: L자 이동", g_b:"비숍: 대각선", g_r:"룩: 직선", g_q:"퀸: 모든 방향", g_k:"킹: 1칸", turn_w: "백색 턴", turn_b: "흑색 턴"}
+};
+
+let curL = 'tg', board = [], historyList = [], turn = 'W', selected = null, isOver = false, gW = [], gB = [], mode = 'AI', diff = 2, timer = 600, timerInt, hints = [];
+
+function setLang(l) { curL = l; updateLabels(); }
+function setMode(m) { mode = m; document.getElementById('mAI').className = m==='AI'?'lang-btn active-opt':'lang-btn'; document.getElementById('mPvP').className = m==='PvP'?'lang-btn active-opt':'lang-btn'; document.getElementById('aiDiffBox').style.display = m==='AI'?'block':'none'; document.getElementById('aiGuideCard').style.display = m==='AI'?'block':'none'; }
+function setDiff(d) { diff = d; [1,2,3].forEach(i => document.getElementById('d'+i).className = i===d?'lang-btn active-opt':'lang-btn'); }
+function setAge(a) { const times = [1200, 600, 900]; timer = times[a-1]; [1,2,3].forEach(i => document.getElementById('a'+i).className = i===a?'lang-btn active-opt':'lang-btn'); }
+
+function startGame() {
+    userName = document.getElementById('userName').value || "GROSSMEISTER";
+    document.getElementById('overlay').style.display = 'none';
+    board = [['r','n','b','q','k','b','n','r'],['p','p','p','p','p','p','p','p'],['','','','','','','',''],['','','','','','','',''],['','','','','','','',''],['','','','','','','',''],['P','P','P','P','P','P','P','P'],['R','N','B','Q','K','B','N','R']];
+    updateLabels(); render();
+    timerInt = setInterval(() => { if(!isOver) { timer--; updateTimerUI(); if(timer<=0) endGame(turn==='W'?'B':'W'); } }, 1000);
+    announceTurn();
+}
+
+function updateLabels() {
+    const d = texts[curL];
+    document.getElementById('t_welcome').innerText = d.welcome;
+    document.getElementById('t_turn').innerText = d.turn;
+    document.getElementById('t_grave').innerText = d.grave;
+    document.getElementById('t_history').innerText = d.hist;
+    document.getElementById('t_undo').innerText = d.undo;
+    document.getElementById('t_restart').innerText = d.restart;
+    document.getElementById('t_timer').innerText = d.time;
+    document.getElementById('t_eval').innerText = d.eval;
+    document.getElementById('t_age').innerText = d.age;
+    document.getElementById('t_diff').innerText = d.diff;
+    document.getElementById('turnDisp').innerText = turn==='W' ? d.white : d.black;
+    
+    // Guide Table
+    document.getElementById('guideTable').innerHTML = `
+        <tr><td>♟</td><td>${d.g_p}</td></tr>
+        <tr><td>♞</td><td>${d.g_n}</td></tr>
+        <tr><td>♝</td><td>${d.g_b}</td></tr>
+        <tr><td>♜</td><td>${d.g_r}</td></tr>
+        <tr><td>♛</td><td>${d.g_q}</td></tr>
+        <tr><td>♚</td><td>${d.g_k}</td></tr>
+    `;
+}
+
+function announceTurn() {
+    const msg = new SpeechSynthesisUtterance(turn === 'W' ? texts[curL].turn_w : texts[curL].turn_b);
+    msg.lang = curL === 'tg' ? 'ru-RU' : (curL === 'uz' ? 'tr-TR' : curL); // Fallbacks
+    window.speechSynthesis.speak(msg);
+}
+
+function render() {
+    const b = document.getElementById('board'); b.innerHTML = '';
+    const king = findKing(turn); const check = isAttacked(king.r, king.c, turn==='W');
+    for(let r=0; r<8; r++) for(let c=0; c<8; c++) {
+        const cell = document.createElement('div');
+        cell.className = `cell ${(r+c)%2===0?'light-sq':'dark-sq'}`;
+        cell.innerHTML = icons[board[r][c]] || '';
+        if(selected?.r===r && selected?.c===c) cell.classList.add('selected');
+        if(hints.some(h => h.r===r && h.c===c)) cell.appendChild(document.createElement('div')).className='hint-dot';
+        if(check && board[r][c].toUpperCase()==='K' && (board[r][c]==='K')===(turn==='W')) cell.classList.add('check');
+        cell.onclick = () => handleClick(r, c); b.appendChild(cell);
+    }
+    updateAdvantage();
+}
+
+function handleClick(r, c) {
+    if(isOver) return;
+    if(selected) {
+        if(canMove(selected.r, selected.c, r, c, board)) executeMove(selected.r, selected.c, r, c);
+        selected = null; hints = [];
+    } else if(board[r][c] && (board[r][c]===board[r][c].toUpperCase()?'W':'B')===turn) {
+        selected = {r, c};
+        if(mode==='AI') {
+            hints = [];
+            for(let tr=0; tr<8; tr++) for(let tc=0; tc<8; tc++) if(canMove(r,c,tr,tc,board)) hints.push({r:tr, c:tc});
+        }
+    }
+    render();
+}
+
+function executeMove(fr, fc, tr, tc) {
+    historyList.push(JSON.stringify({board, turn, gW, gB, timer}));
+    const eaten = board[tr][tc];
+    if(eaten) { 
+        if(eaten===eaten.toUpperCase()) gB.push(eaten); else gW.push(eaten); updateGrave(); 
+    }
+    board[tr][tc] = board[fr][fc]; board[fr][fc] = '';
+    addLog(`${String.fromCharCode(65+fc)}${8-fr}→${String.fromCharCode(65+tc)}${8-tr}`);
+    if(board[tr][tc].toUpperCase()==='P' && (tr===0 || tr===7)) { isOver = true; showPromo(tr, tc); return; }
+    finalizeTurn();
+}
+
+function finalizeTurn() {
+    turn = turn==='W'?'B':'W'; updateLabels();
+    announceTurn();
+    if(isMated()) { isOver = true; endGame(turn==='W'?'B':'W'); }
+    else if(mode==='AI' && turn==='B') setTimeout(aiAction, 600);
+    render();
+}
+
+function aiAction() {
+    let ms = [];
+    for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(board[r][c] && board[r][c]===board[r][c].toLowerCase())
+        for(let tr=0;tr<8;tr++) for(let tc=0;tc<8;tc++) if(canMove(r,c,tr,tc,board)) ms.push({fr:r,fc:c,tr,tc, s:(vals[board[tr][tc]?.toLowerCase()]||0)});
+    if(ms.length) {
+        let m;
+        if(diff===1) m = ms[Math.floor(Math.random()*ms.length)];
+        else { ms.sort((a,b)=>b.s-a.s); m = ms[0]; }
+        executeMove(m.fr, m.fc, m.tr, m.tc); render();
+    }
+}
+
+function showPromo(r, c) {
+    const m = document.getElementById('promoModal'); m.style.display = 'flex';
+    const side = turn==='W'?['Q','R','B','N']:['q','r','b','n'];
+    const opts = document.getElementById('promoOptions'); opts.innerHTML = '';
+    side.forEach(p => {
+        const s = document.createElement('span'); s.className = 'promo-choice'; s.innerHTML = icons[p];
+        s.onclick = () => { board[r][c]=p; m.style.display='none'; finalizeTurn(); };
+        opts.appendChild(s);
+    });
+}
+
+function canMove(fr,fc,tr,tc,b) {
+    const p = b[fr][fc]; if(!p) return false;
+    const target = b[tr][tc]; if(target && (p===p.toUpperCase())===(target===target.toUpperCase())) return false;
+    const dr=Math.abs(tr-fr), dc=Math.abs(tc-fc);
+    let ok = false;
+    switch(p.toUpperCase()){
+        case 'P': const s=p==='P'?-1:1; if(fc===tc && !target){ if(tr===fr+s) ok=true; else if((fr===(s===-1?6:1)) && tr===fr+2*s && !b[fr+s][fc]) ok=true;} else if(dr===1 && dc===1 && target) ok=true; break;
+        case 'N': ok=(dr===2 && dc===1)||(dr===1 && dc===2); break;
+        case 'R': ok=(fr===tr||fc===tc) && pathClear(fr,fc,tr,tc,b); break;
+        case 'B': ok=dr===dc && pathClear(fr,fc,tr,tc,b); break;
+        case 'Q': ok=(dr===dc||fr===tr||fc===tc) && pathClear(fr,fc,tr,tc,b); break;
+        case 'K': ok=dr<=1 && dc<=1; break;
+    }
+    if(!ok) return false;
+    const tb = b.map(r => [...r]); tb[tr][tc]=tb[fr][fc]; tb[fr][fc]='';
+    const k = findKing(turn, tb); return !isAttacked(k.r, k.c, turn==='W', tb);
+}
+
+function pathClear(fr,fc,tr,tc,b) { const rs=tr>fr?1:tr<fr?-1:0, cs=tc>fc?1:tc<fc?-1:0; let r=fr+rs, c=fc+cs; while(r!==tr||c!==tc){ if(b[r][c]) return false; r+=rs; c+=cs; } return true; }
+function findKing(t, b=board) { const k=t==='W'?'K':'k'; for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(b[r][c]===k) return {r,c}; return {r:0,c:0}; }
+function isAttacked(tr,tc,isW,b=board) {
+    for(let r=0;r<8;r++) for(let c=0;c<8;c++) {
+        const p=b[r][c]; if(p && (p===p.toUpperCase())!==isW) if(canAttack(r,c,tr,tc,b)) return true;
+    } return false;
+}
+function canAttack(fr,fc,tr,tc,b) {
+    const p=b[fr][fc]; const dr=Math.abs(tr-fr), dc=Math.abs(tc-fc);
+    switch(p.toUpperCase()){
+        case 'P': return dc===1 && tr===(fr+(p==='P'?-1:1));
+        case 'N': return (dr===2 && dc===1)||(dr===1 && dc===2);
+        case 'R': return (fr===tr||fc===tc) && pathClear(fr,fc,tr,tc,b);
+        case 'B': return dr===dc && pathClear(fr,fc,tr,tc,b);
+        case 'Q': return (dr===dc||fr===tr||fc===tc) && pathClear(fr,fc,tr,tc,b);
+        case 'K': return dr<=1 && dc<=1;
+    } return false;
+}
+
+function isMated() {
+    for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(board[r][c] && (board[r][c]===board[r][c].toUpperCase()?'W':'B')===turn)
+        for(let tr=0;tr<8;tr++) for(let tc=0;tc<8;tc++) if(canMove(r,c,tr,tc,board)) return false;
+    return true;
+}
+
+function updateAdvantage() {
+    let w=0, b=0; board.flat().forEach(p => { if(p) { let v=vals[p.toLowerCase()]; p===p.toUpperCase()?w+=v:b+=v; } });
+    const total=w+b; const perW=total===0?50:(w/total)*100;
+    document.getElementById('evalBar').style.width = perW + '%';
+    document.getElementById('scoreTxt').innerText = (w-b > 0 ? "+" : "") + (w-b);
+}
+
+function updateTimerUI() { const m=Math.floor(timer/60), s=timer%60; document.getElementById('timerDisp').innerText = `${m}:${s<10?'0':''}${s}`; }
+function updateGrave() { document.getElementById('graveW').innerHTML = gW.map(p=>`<span>${icons[p]}</span>`).join(''); document.getElementById('graveB').innerHTML = gB.map(p=>`<span>${icons[p]}</span>`).join(''); }
+function addLog(s) { const l=document.getElementById('moveLog'); l.innerHTML += `<div>${s}</div>`; l.scrollTop=l.scrollHeight; }
+
+function endGame(winner) {
+    isOver = true; clearInterval(timerInt);
+    if(winner==='W' || mode==='PvP') {
+        createFireworks();
+        document.getElementById('certOverlay').style.display='flex';
+        document.getElementById('winnerName').innerText = userName;
+        document.getElementById('t_cert1').innerText = texts[curL].cert1;
+        document.getElementById('t_cert2').innerText = texts[curL].cert2;
+    } else alert("Game Over!");
+}
+
+function createFireworks() {
+    for(let i=0; i<40; i++) {
+        const f = document.createElement('div'); f.className = 'firework';
+        f.style.left = Math.random()*100 + 'vw'; f.style.top = Math.random()*100 + 'vh';
+        f.style.background = `hsl(${Math.random()*360}, 100%, 50%)`;
+        document.body.appendChild(f);
+        f.animate([{transform:'scale(0)', opacity:1}, {transform:'scale(25)', opacity:0}], {duration:1200}).onfinish = () => f.remove();
+    }
+}
+
+function toggleTheme() { document.querySelector('.board-outer').classList.toggle('theme-blue'); }
+function downloadCert() { html2canvas(document.getElementById('certArea')).then(c => { const a=document.createElement('a'); a.download='grandmaster_cert.png'; a.href=c.toDataURL(); a.click(); }); }
+function undo() { if(historyList.length){ const l=JSON.parse(historyList.pop()); board=l.board; turn=l.turn; gW=l.gW; gB=l.gB; timer=l.timer; isOver=false; render(); updateLabels(); updateGrave(); updateTimerUI(); } }
+</script>
+</body>
+</html>
